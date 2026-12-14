@@ -1,1 +1,0 @@
-Temporary file for end-to-end mirror addition/deletion acceptance; removed after verification.

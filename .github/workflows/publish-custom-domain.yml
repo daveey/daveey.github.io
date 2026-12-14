@@ -1,0 +1,44 @@
+name: Publish custom domain mirror
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: custom-domain-mirror
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out current source main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Check out mirror
+        uses: actions/checkout@v4
+        with:
+          repository: daveey/davidbloomin.com
+          ref: main
+          path: _mirror
+          ssh-key: ${{ secrets.CUSTOM_DOMAIN_DEPLOY_KEY }}
+      - name: Synchronize published files
+        shell: bash
+        run: |
+          set -euo pipefail
+          rsync -a --delete --exclude='.git/' --exclude='.github/' --exclude='_mirror/' --exclude='CNAME' ./ _mirror/
+          printf '%s\n' davidbloomin.com > _mirror/CNAME
+          cmp index.html _mirror/index.html
+          test ! -d _mirror/.github
+          cd _mirror
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'Mirror already up to date'
+          else
+            git commit -m "Sync source ${GITHUB_SHA}"
+            git push origin HEAD:main
+          fi
